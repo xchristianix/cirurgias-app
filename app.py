@@ -149,6 +149,26 @@ with st.sidebar:
     mes_fim_n = [k for k,v in MESES_PT.items() if v == mes_fim_lbl][0]
 
     st.divider()
+
+    # Filtro de especialidade — preenchido depois de classificar
+    st.markdown("### 🔬 Especialidade (SUS)")
+    # Lista fixa de todas as especialidades possíveis
+    TODAS_ESP = [
+        "Anestesiologia", "Cir. Aparelho Digestivo", "Transplante Ap. Digestivo",
+        "Cir. Cabeça e Pescoço", "Cir. Geral", "Cir. Pediátrica", "Cir. Plástica",
+        "Cir. Torácica", "Cir. Vascular", "Dermatologia", "Ginecologia",
+        "Hematologia e Hemoterapia", "Neurocirurgia", "Obstetrícia", "Odontologia",
+        "Oftalmologia", "Ortopedia e Traumatologia", "Otorrinolaringologia",
+        "Urologia", "Transplante Renal/Rim",
+    ]
+    esp_sel = st.multiselect(
+        "Selecione (vazio = todas)",
+        options=TODAS_ESP,
+        default=[],
+        placeholder="Todas as especialidades",
+    )
+
+    st.divider()
     st.caption(f"📊 {len(df_raw):,} registros únicos (2015–2026)")
     if st.button("🚪 Sair"):
         st.session_state.authenticated = False
@@ -178,10 +198,16 @@ st.divider()
 df_centro = classify_centro(df)
 df_esp    = classify_especialidade(df)
 
+# Aplicar filtro de especialidade (só afeta aba 2)
+if esp_sel:
+    df_esp_filtrado = df_esp[df_esp["ESPECIALIDADE_LABEL"].isin(esp_sel)]
+else:
+    df_esp_filtrado = df_esp
+
 total_geral = len(df)
-total_sus   = len(df_esp)
-total_amb   = (df_esp["TIPO"] == "Ambulatorial").sum()
-total_int   = (df_esp["TIPO"] == "Internado").sum()
+total_sus   = len(df_esp_filtrado)
+total_amb   = (df_esp_filtrado["TIPO"] == "Ambulatorial").sum()
+total_int   = (df_esp_filtrado["TIPO"] == "Internado").sum()
 
 # ─────────────────────────────────────────
 # KPIs
@@ -247,7 +273,10 @@ with tab2:
     st.markdown("### Cirurgias por Especialidade — SUS")
     st.caption("SUS · Ambulatorial = CC 10 PAMB · Internado = CC 9 PAMB (Elet/Extra/Res) + CO")
 
-    esp_piv = (df_esp.groupby(["ESPECIALIDADE_LABEL","TIPO"]).size()
+    if esp_sel:
+        st.info(f"🔍 Filtrando: {', '.join(esp_sel)}")
+
+    esp_piv = (df_esp_filtrado.groupby(["ESPECIALIDADE_LABEL","TIPO"]).size()
                .reset_index(name="N")
                .pivot(index="ESPECIALIDADE_LABEL", columns="TIPO", values="N")
                .fillna(0).astype(int).reset_index())
@@ -275,7 +304,7 @@ with tab2:
     st.markdown("#### Distribuição Ambulatorial × Internado — Top 10 especialidades")
     col_d1, col_d2 = st.columns(2)
     for col_d, tipo, cor in [(col_d1,"Ambulatorial",COR_AMB),(col_d2,"Internado",COR_INT)]:
-        sub = df_esp[df_esp["TIPO"]==tipo].groupby("ESPECIALIDADE_LABEL").size().reset_index(name="N")
+        sub = df_esp_filtrado[df_esp_filtrado["TIPO"]==tipo].groupby("ESPECIALIDADE_LABEL").size().reset_index(name="N")
         sub = sub.sort_values("N",ascending=False).head(10)
         fig_d = px.pie(sub, names="ESPECIALIDADE_LABEL", values="N",
                        title=f"{tipo} — Top 10", hole=0.45,
