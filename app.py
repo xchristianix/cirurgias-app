@@ -183,38 +183,50 @@ df = df_raw[
 ].copy()
 
 # ─────────────────────────────────────────
-# HEADER
-# ─────────────────────────────────────────
-st.markdown(f"""
-    <h1 style='color:#1F4E79;margin-bottom:0'>🏥 Cirurgias Realizadas — HC FMUSP</h1>
-    <p style='color:#666;margin-top:4px'>ICHC · Avisos cirúrgicos únicos ·
-    Período: {mes_ini_lbl}/{ano_sel[0]} a {mes_fim_lbl}/{ano_sel[1]}</p>
-""", unsafe_allow_html=True)
-st.divider()
-
-# ─────────────────────────────────────────
-# CLASSIFICAR
+# CLASSIFICAR (antes do header para os KPIs ficarem corretos)
 # ─────────────────────────────────────────
 df_centro = classify_centro(df)
 df_esp    = classify_especialidade(df)
 
-# Aplicar filtro de especialidade (só afeta aba 2)
+# Aplicar filtro de especialidade
 if esp_sel:
     df_esp_filtrado = df_esp[df_esp["ESPECIALIDADE_LABEL"].isin(esp_sel)]
 else:
     df_esp_filtrado = df_esp
 
-total_geral = len(df)
+# KPIs — "Total de Cirurgias" também reflete o filtro de especialidade quando ativo
+total_geral = len(df_esp_filtrado) if esp_sel else len(df)
 total_sus   = len(df_esp_filtrado)
-total_amb   = (df_esp_filtrado["TIPO"] == "Ambulatorial").sum()
-total_int   = (df_esp_filtrado["TIPO"] == "Internado").sum()
+total_amb   = int((df_esp_filtrado["TIPO"] == "Ambulatorial").sum())
+total_int   = int((df_esp_filtrado["TIPO"] == "Internado").sum())
+label_total = "Total (especialidade sel.)" if esp_sel else "Total de Cirurgias"
+
+# ─────────────────────────────────────────
+# HEADER
+# ─────────────────────────────────────────
+logo_path = os.path.join(os.path.dirname(__file__), "logo_ichc.png")
+col_logo, col_titulo = st.columns([1, 6])
+with col_logo:
+    if os.path.exists(logo_path):
+        st.image(logo_path, width=180)
+with col_titulo:
+    st.markdown(f"""
+        <h1 style='color:#1F4E79;margin-bottom:0;padding-top:10px'>
+            Cirurgias Realizadas — Instituto Central
+        </h1>
+        <p style='color:#666;margin-top:4px'>
+            ICHC · Hospital das Clínicas FMUSP · Avisos cirúrgicos únicos ·
+            Período: {mes_ini_lbl}/{ano_sel[0]} a {mes_fim_lbl}/{ano_sel[1]}
+        </p>
+    """, unsafe_allow_html=True)
+st.divider()
 
 # ─────────────────────────────────────────
 # KPIs
 # ─────────────────────────────────────────
 k1, k2, k3, k4 = st.columns(4)
 for col, label, val, cor in [
-    (k1, "Total de Cirurgias",  total_geral, "#1F4E79"),
+    (k1, label_total,          total_geral, "#1F4E79"),
     (k2, "Total SUS",           total_sus,   "#375623"),
     (k3, "Ambulatorial (SUS)",  total_amb,   "#375623"),
     (k4, "Internado (SUS)",     total_int,   "#833C00"),
@@ -357,3 +369,14 @@ with tab3:
                          yaxis=dict(gridcolor="#eee"), margin=dict(t=20,b=20),
                          legend=dict(orientation="h",yanchor="bottom",y=1.02))
     st.plotly_chart(fig_ac, use_container_width=True)
+
+# ─────────────────────────────────────────
+# RODAPÉ
+# ─────────────────────────────────────────
+st.divider()
+st.markdown("""
+    <div style='text-align:center; color:#999; font-size:13px; padding:8px 0 16px 0'>
+        Desenvolvido pelo setor de <strong>Informações Gerenciais — ICHC FMUSP</strong><br>
+        Dúvidas? Ramal <strong>7837</strong>
+    </div>
+""", unsafe_allow_html=True)
