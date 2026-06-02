@@ -98,9 +98,15 @@ def classify_centro(df):
 def classify_especialidade(df):
     df = df[df["CONVENIO"].isin(SUS_VAL)].copy()
     amb = df["CENTRO_CIRURGICO"] == CC10
+    # Transplante de fígado: inclui urgência/emergência pois todos os transplantes são assim
+    transplante_figado = (
+        (df["CENTRO_CIRURGICO"] == CC9) &
+        (df["GRUPO_CIRURGIA"] == "TRANSPLANTE ORGAOS DO AP DIGESTIVO (1CH)")
+    )
     int_ = (
         ((df["CENTRO_CIRURGICO"] == CC9) & (df["TP_CIRURGIA"].isin(TP_ELE))) |
-        (df["CENTRO_CIRURGICO"].isin(CENTROS_OBS))
+        (df["CENTRO_CIRURGICO"].isin(CENTROS_OBS)) |
+        transplante_figado
     )
     df = df[amb | int_].copy()
     df["TIPO"] = df.apply(lambda r: "Ambulatorial" if r["CENTRO_CIRURGICO"] == CC10 else "Internado", axis=1)
